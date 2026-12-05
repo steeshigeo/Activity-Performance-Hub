@@ -1,6 +1,6 @@
 {
   "status": "success",
-  "last_updated": "2026-12-05T13:40:37.338Z",
+  "last_updated": "2026-12-05T13:54:44.764Z",
   "sheets": {
     "ops": [
       {
@@ -175652,6 +175652,21 @@
         "Produk apa yang pelanggan minati": "iPhone",
         "Bulan": "2026-12",
         "Date": "2026-12-05"
+      },
+      {
+        "Timestamp": "2026-12-05T13:47:04.000Z",
+        "Email": "rioalfariandra26.digimap@gmail.com",
+        "Presenter Name\nFill in your full name": "Rio Alfariandra",
+        "Tanggal ( Hari, Bulan, Tahun ) Hari ini": "2026-12-04T17:00:00.000Z",
+        "Total Participants\nBerapa banyak pelanggan yang mengikuti sesi Open Studio": 1,
+        "Store": "M127 Digimap Lotte Shopping Avenue",
+        "Open Studio Topics": "Phone — iPhone Photography",
+        "Sessions": "Jam 1 (13.00)",
+        "Report Photo": "https://drive.google.com/file/d/1GJ97-wwV-LeOmaRvif0qjo6AGiqEPXJ9/view?usp=drivesdk",
+        "Unit yang terjual setelah Open Studio": 1,
+        "Produk apa yang pelanggan minati": "iPhone",
+        "Bulan": "2026-12",
+        "Date": "2026-12-05"
       }
     ],
     "ems": [
@@ -316149,6 +316164,18 @@
         "Month": "2026-11-30T17:00:00.000Z",
         "Date": "2026-12-04T17:00:00.000Z",
         "Score": 80,
+        "Any Comment": ""
+      },
+      {
+        "Timestamp": "2026-12-05T13:39:59.000Z",
+        "Store": "M126 Digimap Ciputra World Surabaya",
+        "Trainer Name": "",
+        "Participants name": "",
+        "Participants Sales Coach": "",
+        "Topic": "",
+        "Month": "2026-11-30T17:00:00.000Z",
+        "Date": "2026-12-04T17:00:00.000Z",
+        "Score": 90,
         "Any Comment": ""
       }
     ],
