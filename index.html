@@ -1021,9 +1021,13 @@
     }
 
     const MONTH_NAMES_EN = ["january","february","march","april","may","june","july","august","september","october","november","december"];
+    const MONTH_ABBR = [['jan'], ['feb', 'pebruari'], ['mar', 'mrt'], ['apr'], ['mei', 'may'], ['jun'], ['jul'], ['agu', 'agt', 'ags', 'aug'], ['sep', 'sept'], ['okt', 'oct'], ['nov', 'nop', 'nopember'], ['des', 'dec']];
     function monthFromText(low) {
       for (let i = 0; i < 12; i++) {
         if (new RegExp('\\b(' + MONTH_NAMES_ID[i].toLowerCase() + '|' + MONTH_NAMES_EN[i] + ')\\b').test(low)) return i;
+      }
+      for (let i = 0; i < 12; i++) { // singkatan: "Okt", "Agu", "Des", "Nov", ...
+        if (new RegExp('\\b(' + MONTH_ABBR[i].join('|') + ')\\b').test(low)) return i;
       }
       return -1;
     }
@@ -1049,9 +1053,28 @@
     function getRowMonthInfo(row) {
       const kv = names => { const k = Object.keys(row).find(k => names.includes(norm(k))); return k && row[k] != null ? String(row[k]).trim() : ''; };
       const mName = kv(['month', 'bulan']), yr = kv(['year', 'tahun']), dd = kv(['date', 'tanggal']);
-      if (mName && /^\d{4}$/.test(yr)) { // kolom Month + Date + Year terpisah (mis. data PnR)
-        const mi = monthFromText(norm(mName));
-        if (mi >= 0) return { label: `${MONTH_NAMES_ID[mi]} ${yr}`, key: +yr * 100 + mi, date: new Date(+yr, mi, /^\d{1,2}$/.test(dd) ? +dd : (parseAnyDate(dd, +yr) || { getDate: () => 1 }).getDate()) };
+      const yearIn0 = t => { const x = String(t || '').match(/\b((?:19|20)\d{2})\b/); return x ? +x[1] : 0; };
+      const tsRaw = getFlexibleValue(row, ['timestamp']) || getFlexibleValue(row, ['waktu']);
+      const mk = d => ({ label: `${MONTH_NAMES_ID[d.getMonth()]} ${d.getFullYear()}`, key: d.getFullYear() * 100 + d.getMonth(), date: d });
+      const valid = (y, m, day) => { const d = new Date(y, m, day); return d.getMonth() === m && d.getDate() === day ? d : null; }; // tolak tanggal yang meluber (mis. 31 November)
+      const tsDate = () => { const d = tsRaw ? parseAnyDate(tsRaw, 0) : null; return d && d.getFullYear() > 1990 ? d : null; };
+      const dayOnly = /^\d{1,2}$/.test(dd) && +dd >= 1 && +dd <= 31;
+      if (mName && (/^\d{4}$/.test(yr) || dd)) { // kolom Month + Date (+ Year) terpisah (mis. data PnR / EMS)
+        let mi = monthFromText(norm(mName));
+        if (mi < 0 && /^\d{1,2}$/.test(mName) && +mName >= 1 && +mName <= 12) mi = +mName - 1; // bulan berupa angka
+        if (mi >= 0) {
+          const ts = tsDate(), y = /^\d{4}$/.test(yr) ? +yr : (yearIn0(dd) || (ts ? ts.getFullYear() : 0) || new Date().getFullYear()); // tanpa kolom Year: ambil dari Timestamp
+          let day = 0;
+          if (dayOnly) day = +dd; else if (dd) { const pd = parseAnyDate(dd, y); if (pd && pd.getFullYear() > 1990) day = pd.getDate(); }
+          const d = day ? valid(y, mi, day) : null;
+          if (d) return mk(d);
+          if (ts && ts.getFullYear() === y && ts.getMonth() === mi) return mk(ts); // Date tidak terbaca: pakai tanggal Timestamp bila bulannya sama
+          return mk(new Date(y, mi, 1));
+        }
+      }
+      if (dayOnly && !mName) { // hanya angka hari (mis. "6") tanpa bulan: bulan & tahun dari Timestamp; hari > hari input berarti bulan sebelumnya
+        const ts = tsDate();
+        if (ts) { let y = ts.getFullYear(), m = ts.getMonth(); if (+dd > ts.getDate()) { m--; if (m < 0) { m = 11; y--; } } const d = valid(y, m, +dd) || valid(ts.getFullYear(), ts.getMonth(), +dd); if (d) return mk(d); }
       }
       const direct = getFlexibleValue(row, ['bulan', 'month']);
       const cands = [direct, ...['tanggal', 'date', 'waktu', 'timestamp'].map(k => getFlexibleValue(row, [k]))];
@@ -2186,10 +2209,14 @@
       const el = document.getElementById(`${type}-matrix`);
       if (!el) return;
       const p = state.pages[type], NAME = type.toUpperCase(), WHO = type === 'pnr' ? 'Trainer' : type === 'lob' ? 'Champion' : 'Staff';
-      const items = (state[type] || []).map(r => ({ r, m: getRowMeta(r) })).filter(x => x.m.date && rowOk(type, x.m, p, 'month'));
+      const scoped = (state[type] || []).map(r => ({ r, m: getRowMeta(r) })).filter(x => rowOk(type, x.m, p, 'month')), items = scoped.filter(x => x.m.date);
+      const nowKey = new Date().getFullYear() * 100 + new Date().getMonth();
       let label = p.month !== 'all' ? p.month : '', bk = -1;
+      if (!label) items.forEach(x => { if (x.m.monthKey <= nowKey && x.m.monthKey > bk) { bk = x.m.monthKey; label = x.m.month; } }); // "Semua Bulan": bulan terbaru yang tidak di masa depan
       if (!label) items.forEach(x => { if (x.m.monthKey > bk) { bk = x.m.monthKey; label = x.m.month; } });
-      const head = `<div class="muted" style="font-size:.8rem;margin-bottom:14px">Monitoring track daily ${NAME}${type === 'pnr' ? ' (store trainer)' : ''}${label ? ' · ' + escapeHtml(label) : ''} · angka = qty ${NAME} per tanggal, klik angka untuk detail</div>`;
+      const nodate = scoped.filter(x => !x.m.date).map(x => x.r), future = items.filter(x => x.m.monthKey > nowKey).map(x => x.r);
+      const warn = (txt, rows, ttl) => rows.length ? ` <span class="chip" style="cursor:pointer;margin-left:6px" onclick="openDrill(${reg(() => ({ title: ttl, sub: `${rows.length} entry · ${NAME}`, ...detailRows(type, rows) }))})">⚠️ ${rows.length} ${txt}</span>` : '';
+      const head = `<div class="muted" style="font-size:.8rem;margin-bottom:14px">Monitoring track daily ${NAME}${type === 'pnr' ? ' (store trainer)' : ''}${label ? ' · ' + escapeHtml(label) : ''} · angka = qty ${NAME} per tanggal, klik angka untuk detail${warn('entry tanpa tanggal terbaca', nodate, 'Entry tanpa tanggal terbaca')}${warn('entry bertanggal di masa depan', future, 'Entry bertanggal di masa depan')}</div>`;
       const sel = items.filter(x => x.m.month === label);
       if (!sel.length) { el.innerHTML = head + '<div class="muted">Belum ada data bertanggal untuk periode ini.</div>'; return; }
       const key = sel[0].m.monthKey, Y = Math.floor(key / 100), M = key % 100, dim = new Date(Y, M + 1, 0).getDate();
