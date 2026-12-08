@@ -1,6 +1,6 @@
 {
   "status": "success",
-  "last_updated": "2026-12-08T08:45:58.061Z",
+  "last_updated": "2026-12-08T08:50:46.261Z",
   "sheets": {
     "ops": [
       {
@@ -323491,6 +323491,18 @@
         "Date": "2026-12-07T17:00:00.000Z",
         "Score": 90,
         "Any Comment": "All good"
+      },
+      {
+        "Timestamp": "2026-12-08T08:47:00.000Z",
+        "Store": "M277 Digimap Citimall Tuban",
+        "Trainer Name": "Novi Riyanto",
+        "Participants name": "Hega Satria",
+        "Participants Sales Coach": "hega.digimap@gmail.com",
+        "Topic": "Demo Apple Watch",
+        "Month": "2026-11-30T17:00:00.000Z",
+        "Date": "2026-12-07T17:00:00.000Z",
+        "Score": 100,
+        "Any Comment": "Staff sangat lancar menjelaskan fitur blood oxygen yang ada pada apple watch series 12"
       }
     ],
     "pnr": [
