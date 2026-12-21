@@ -1071,61 +1071,111 @@
       }
       return -1;
     }
-    function parseAnyDate(v, refYear) { // refYear = tahun acuan bila teks tanggal tidak memuat tahun (mis. "6 November")
+    function parseAnyDate(v, refYear, requireDay = false) { // refYear = tahun acuan bila teks tanggal tidak memuat tahun
       const s = String(v).trim(), low = s.toLowerCase(), cy = refYear || new Date().getFullYear();
       let m = s.match(/^Date\((\d{4}),\s*(\d{1,2}),\s*(\d{1,2})/);
       if (m) return new Date(+m[1], +m[2], +m[3]);
       const yr = low.match(/\b((?:19|20)\d{2})\b/), mi = monthFromText(low);
-      if (mi >= 0 && yr) { const dm = low.replace(yr[1], ' ').match(/(?<!\d)(0?[1-9]|[12]\d|3[01])(?!\d)/); return new Date(+yr[1], mi, dm ? +dm[1] : 1); }
-      if (mi >= 0) { const dm = low.match(/(?<!\d)(0?[1-9]|[12]\d|3[01])(?!\d)/); return dm ? new Date(cy, mi, +dm[1]) : null; } // "6 November" / "Jumat, 7 Nov": jangan dibaca JS sebagai tahun 2001
+      if (mi >= 0 && yr) {
+        const dm = low.replace(yr[1], ' ').match(/(?<!\d)(0?[1-9]|[12]\d|3[01])(?!\d)/);
+        if (!dm && requireDay) return null; // jangan paksa ke tanggal 1 bila hanya ada nama bulan + tahun
+        return new Date(+yr[1], mi, dm ? +dm[1] : 1);
+      }
+      if (mi >= 0) {
+        const dm = low.match(/(?<!\d)(0?[1-9]|[12]\d|3[01])(?!\d)/);
+        return dm ? new Date(cy, mi, +dm[1]) : null;
+      }
       m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/);
-      if (m) return new Date(+m[3], +m[2] - 1, +m[1]); // dd/mm/yyyy
+      if (m) {
+        let a = +m[1], b = +m[2], y = +m[3];
+        if (b > 12 && a >= 1 && a <= 12) return new Date(y, a - 1, b); // auto-detect mm/dd/yyyy
+        return new Date(y, b - 1, a); // default dd/mm/yyyy
+      }
       m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2})(?!\d)/);
-      if (m) return new Date(2000 + +m[3], +m[2] - 1, +m[1]); // dd/mm/yy
+      if (m) {
+        let a = +m[1], b = +m[2], y = 2000 + +m[3];
+        if (b > 12 && a >= 1 && a <= 12) return new Date(y, a - 1, b); // auto-detect mm/dd/yy
+        return new Date(y, b - 1, a); // default dd/mm/yy
+      }
       m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})(?![\d\/\-.])/);
-      if (m && +m[1] <= 31 && +m[2] <= 12) return new Date(cy, +m[2] - 1, +m[1]); // dd/mm tanpa tahun
+      if (m) {
+        let a = +m[1], b = +m[2];
+        if (b > 12 && a >= 1 && a <= 12) return new Date(cy, a - 1, b); // mm/dd tanpa tahun
+        if (a <= 31 && b <= 12) return new Date(cy, b - 1, a); // dd/mm tanpa tahun
+      }
       if (/^\d{1,3}$/.test(s)) return null;
       const d = new Date(s);
       if (isNaN(d.getTime())) return null;
-      if (d.getFullYear() === 2001 && !/2001/.test(s)) d.setFullYear(cy); // tahun bawaan JS bila tahun tidak ada
+      if (d.getFullYear() === 2001 && !/2001/.test(s)) d.setFullYear(cy);
       return d;
     }
+
     function getRowMonthInfo(row) {
-      const kv = names => { const k = Object.keys(row).find(k => names.includes(norm(k))); return k && row[k] != null ? String(row[k]).trim() : ''; };
-      const mName = kv(['month', 'bulan']), yr = kv(['year', 'tahun']), dd = kv(['date', 'tanggal']);
+      const kv = names => {
+        const k = Object.keys(row).find(k => names.includes(norm(k)));
+        return k && row[k] != null ? String(row[k]).trim() : '';
+      };
+      const kvFlex = (re, excludeRe) => {
+        const k = Object.keys(row).find(k => {
+          const nk = norm(k);
+          return re.test(nk) && !(excludeRe && excludeRe.test(nk)) && row[k] != null && !['', '-', '0'].includes(String(row[k]).trim());
+        });
+        return k ? String(row[k]).trim() : '';
+      };
+      const mName = kv(['month', 'bulan']) || kvFlex(/\b(month|bulan)\b/, /timestamp|waktu|update/);
+      const yr = kv(['year', 'tahun']) || kvFlex(/\b(year|tahun)\b/, /timestamp|waktu|update/);
+      const dd = kv(['date', 'tanggal']) || kvFlex(/\b(date|tanggal|tgl)\b/, /timestamp|waktu|update|month|bulan|year|tahun/);
       const yearIn0 = t => { const x = String(t || '').match(/\b((?:19|20)\d{2})\b/); return x ? +x[1] : 0; };
       const tsRaw = getFlexibleValue(row, ['timestamp']) || getFlexibleValue(row, ['waktu']);
       const mk = d => ({ label: `${MONTH_NAMES_ID[d.getMonth()]} ${d.getFullYear()}`, key: d.getFullYear() * 100 + d.getMonth(), date: d });
-      const valid = (y, m, day) => { const d = new Date(y, m, day); return d.getMonth() === m && d.getDate() === day ? d : null; }; // tolak tanggal yang meluber (mis. 31 November)
+      const valid = (y, m, day) => { const d = new Date(y, m, day); return d.getMonth() === m && d.getDate() === day ? d : null; };
       const tsDate = () => { const d = tsRaw ? parseAnyDate(tsRaw, 0) : null; return d && d.getFullYear() > 1990 ? d : null; };
       const dayOnly = /^\d{1,2}$/.test(dd) && +dd >= 1 && +dd <= 31;
-      if (mName && (/^\d{4}$/.test(yr) || dd)) { // kolom Month + Date (+ Year) terpisah (mis. data PnR / EMS)
+
+      if (mName && (/^\d{4}$/.test(yr) || dd)) { // kolom Month + Date (+ Year) terpisah
         let mi = monthFromText(norm(mName));
-        if (mi < 0 && /^\d{1,2}$/.test(mName) && +mName >= 1 && +mName <= 12) mi = +mName - 1; // bulan berupa angka
+        if (mi < 0 && /^\d{1,2}$/.test(mName) && +mName >= 1 && +mName <= 12) mi = +mName - 1;
         if (mi >= 0) {
-          const ts = tsDate(), y = /^\d{4}$/.test(yr) ? +yr : (yearIn0(dd) || (ts ? ts.getFullYear() : 0) || new Date().getFullYear()); // tanpa kolom Year: ambil dari Timestamp
+          const ts = tsDate();
+          const y = /^\d{4}$/.test(yr) ? +yr : (yearIn0(dd) || (ts ? ts.getFullYear() : 0) || new Date().getFullYear());
           let day = 0;
-          if (dayOnly) day = +dd; else if (dd) { const pd = parseAnyDate(dd, y); if (pd && pd.getFullYear() > 1990) day = pd.getDate(); }
+          if (dayOnly) day = +dd;
+          else if (dd) { const pd = parseAnyDate(dd, y, true); if (pd && pd.getFullYear() > 1990) day = pd.getDate(); }
           const d = day ? valid(y, mi, day) : null;
           if (d) return mk(d);
-          if (ts && ts.getFullYear() === y && ts.getMonth() === mi) return mk(ts); // Date tidak terbaca: pakai tanggal Timestamp bila bulannya sama
+          if (ts && ts.getFullYear() === y && ts.getMonth() === mi) return mk(ts);
           return mk(new Date(y, mi, 1));
         }
       }
-      if (dayOnly && !mName) { // hanya angka hari (mis. "6") tanpa bulan: bulan & tahun dari Timestamp; hari > hari input berarti bulan sebelumnya
+
+      if (dayOnly && !mName) { // hanya angka hari tanpa kolom bulan
         const ts = tsDate();
-        if (ts) { let y = ts.getFullYear(), m = ts.getMonth(); if (+dd > ts.getDate()) { m--; if (m < 0) { m = 11; y--; } } const d = valid(y, m, +dd) || valid(ts.getFullYear(), ts.getMonth(), +dd); if (d) return mk(d); }
+        if (ts) {
+          let y = ts.getFullYear(), m = ts.getMonth();
+          if (+dd > ts.getDate()) { m--; if (m < 0) { m = 11; y--; } }
+          const d = valid(y, m, +dd) || valid(ts.getFullYear(), ts.getMonth(), +dd);
+          if (d) return mk(d);
+        }
       }
+
       const direct = getFlexibleValue(row, ['bulan', 'month']);
-      const cands = [direct, ...['tanggal', 'date', 'waktu', 'timestamp'].map(k => getFlexibleValue(row, [k]))];
-      const yearIn = t => { const x = String(t || '').match(/\b((?:19|20)\d{2})\b/); return x ? +x[1] : 0; };
-      const refYear = (/^\d{4}$/.test(yr) ? +yr : 0) || cands.map(yearIn).find(Boolean) || 0; // tahun dari kolom lain (mis. Timestamp) untuk tanggal yang tidak memuat tahun
-      for (const v of cands) {
+      const dateCands = [dd, ...['tanggal', 'date', 'waktu', 'timestamp'].map(k => getFlexibleValue(row, [k]))];
+      const refYear = (/^\d{4}$/.test(yr) ? +yr : 0) || [...dateCands, direct].map(yearIn0).find(Boolean) || 0;
+
+      // Prioritaskan kandidat yang benar-benar memiliki tanggal/hari
+      for (const v of dateCands) {
         if (!v) continue;
-        const d = parseAnyDate(v, refYear);
-        if (d && d.getFullYear() > 1990) return { label: `${MONTH_NAMES_ID[d.getMonth()]} ${d.getFullYear()}`, key: d.getFullYear() * 100 + d.getMonth(), date: d };
+        const d = parseAnyDate(v, refYear, true);
+        if (d && d.getFullYear() > 1990) return mk(d);
       }
-      return direct ? { label: direct, key: monthKeyFromLabel(direct), date: null } : null;
+
+      // Fallback ke kolom Month/Bulan hanya jika tidak ada tanggal harian yang valid
+      if (direct) {
+        const d = parseAnyDate(direct, refYear, false);
+        if (d && d.getFullYear() > 1990) return mk(d);
+        return { label: direct, key: monthKeyFromLabel(direct), date: null };
+      }
+      return null;
     }
     function statusOf(row) {
       const v = getFlexibleValue(row, ['status']);
