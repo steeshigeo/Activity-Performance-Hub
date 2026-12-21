@@ -8,6 +8,7 @@
   <script>try{var _d=window.matchMedia("(prefers-color-scheme: dark)").matches;document.documentElement.setAttribute("data-theme",_d?"dark":"light");document.documentElement.style.colorScheme=_d?"dark":"light"}catch(e){}</script>
   <title>Activity Performance Hub - Digimap</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -520,6 +521,14 @@
     .grp-zero{display:flex;align-items:center;gap:10px;padding:11px 14px;opacity:.7}
     .grp-tb{overflow-x:auto;border-top:1px solid var(--glass-border)}
     .grp-tb table{width:100%}
+    .exp-range{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:14px;background:var(--card-bg);border:1px solid var(--glass-border);margin-bottom:4px}
+    .exp-modes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+    .exp-modes .chip{text-align:center;padding:7px 4px;font-size:.73rem}
+    .exp-inputs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .exp-inputs label{font-size:.72rem;color:var(--text-muted);font-weight:600;display:flex;flex-direction:column;gap:4px;flex:1;min-width:125px}
+    .exp-inputs input{width:100%;padding:8px 10px;border-radius:10px;border:1px solid var(--glass-border);background:var(--input-bg);color:var(--text-main);font-size:.8rem;outline:none}
+    .exp-note{font-size:.72rem;color:var(--text-muted);line-height:1.35}
+    .btn-pptx{background:linear-gradient(135deg,#f97316,#ea580c)!important;color:#fff!important}
   </style>
 </head>
 <body class="locked">
@@ -654,7 +663,38 @@
     </div>
   </div>
 
-  <div class="modal-ov" id="exportOv" onclick="if(event.target===this)closeExport()"><div class="pop"><div class="pop-h"><div class="modal-t">Export data</div><button class="btn-theme" onclick="closeExport()" aria-label="Tutup">✕</button></div><div class="muted" style="font-size:.8rem;margin-bottom:6px">Pilih format file.</div><button class="btn-run" onclick="doExport('xls')"><span class="lbl">.xls (Excel)</span></button><button class="btn-run" onclick="doExport('pdf')"><span class="lbl">.pdf (cetak / simpan PDF)</span></button></div></div>
+  <div class="modal-ov" id="exportOv" onclick="if(event.target===this)closeExport()">
+    <div class="pop" style="width:min(430px,94vw)">
+      <div class="pop-h">
+        <div class="modal-t">Export data</div>
+        <button class="btn-theme" onclick="closeExport()" aria-label="Tutup">✕</button>
+      </div>
+      <div class="exp-range">
+        <div class="sum-title" style="margin:0">Rentang Tanggal</div>
+        <div class="exp-modes" id="expModes">
+          <button type="button" class="chip active" data-m="all" onclick="setExpMode('all')">Semua</button>
+          <button type="button" class="chip" data-m="custom" onclick="setExpMode('custom')">Dari–Ke</button>
+          <button type="button" class="chip" data-m="weekly" onclick="setExpMode('weekly')">Weekly</button>
+          <button type="button" class="chip" data-m="monthly" onclick="setExpMode('monthly')">Monthly</button>
+        </div>
+        <div class="exp-inputs" id="expCustomBox" style="display:none">
+          <label>Dari tanggal<input type="date" id="expFrom" onchange="updateExpHint()"></label>
+          <label>Sampai tanggal<input type="date" id="expTo" onchange="updateExpHint()"></label>
+        </div>
+        <div class="exp-inputs" id="expWeekBox" style="display:none">
+          <label>Pilih minggu<input type="week" id="expWeek" onchange="updateExpHint()"></label>
+        </div>
+        <div class="exp-inputs" id="expMonthBox" style="display:none">
+          <label>Pilih bulan<input type="month" id="expMonth" onchange="updateExpHint()"></label>
+        </div>
+        <div class="exp-note" id="expHint">Mengikuti seluruh data yang sedang tampil di filter dashboard.</div>
+      </div>
+      <div class="muted" style="font-size:.8rem;margin:2px 0">Pilih format file.</div>
+      <button class="btn-run" onclick="doExport('xls')"><span class="lbl">📊 .xls (Excel)</span></button>
+      <button class="btn-run" onclick="doExport('pdf')"><span class="lbl">📄 .pdf (cetak / simpan PDF)</span></button>
+      <button class="btn-run btn-pptx" id="btnExpPptx" onclick="doExport('pptx')"><span class="lbl">📽️ .pptx (Presentasi + Grafik &amp; Diagram)</span></button>
+    </div>
+  </div>
   <script>
     function fetchT(u, o, ms) { // fetch dengan batas waktu supaya loading tidak menggantung
       const c = new AbortController(), t = setTimeout(() => c.abort(), ms || 25000);
@@ -2775,7 +2815,7 @@
       });
     }
 
-    /* ---------- Export .xls ---------- */
+    /* ---------- Export .xls / .pdf / .pptx ---------- */
     const EXPORT_BTN = t => `<button class="btn-export" onclick="openExport('${t}')" title="Export data"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Export</button>`;
     const CS_BTN = t => `<button class="btn-ghost" onclick="csAll('${t}',this)">Collapse semua</button>`;
     let lastAllSel = [];
@@ -2786,11 +2826,120 @@
       return { title, heads: Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim()),
         rows: Array.from(table.querySelectorAll('tbody tr')).map(tr => Array.from(tr.children).map(td => td.textContent.trim())) };
     }
+
+    let expMode = 'all';
+    function pad2(n) { return String(n).padStart(2, '0'); }
+    function toYmd(d) { return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }
+    function isoWeekOf(d) {
+      const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+      const dn = t.getUTCDay() || 7;
+      t.setUTCDate(t.getUTCDate() + 4 - dn);
+      const yStart = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+      const wk = Math.ceil((((t - yStart) / 86400000) + 1) / 7);
+      return `${t.getUTCFullYear()}-W${pad2(wk)}`;
+    }
+    function weekRange(val) {
+      const m = String(val || '').match(/^(\d{4})-W(\d{2})$/);
+      if (!m) return null;
+      const y = +m[1], w = +m[2];
+      const jan4 = new Date(y, 0, 4);
+      const dow = (jan4.getDay() + 6) % 7;
+      const start = new Date(y, 0, 4 - dow + (w - 1) * 7);
+      const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6, 23, 59, 59, 999);
+      return { start, end };
+    }
+    function initExpDefaults() {
+      const now = new Date();
+      const wkStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+      const ef = document.getElementById('expFrom'), et = document.getElementById('expTo');
+      const ew = document.getElementById('expWeek'), em = document.getElementById('expMonth');
+      if (ef && !ef.value) ef.value = toYmd(wkStart);
+      if (et && !et.value) et.value = toYmd(now);
+      if (ew && !ew.value) ew.value = isoWeekOf(now);
+      if (em && !em.value) em.value = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}`;
+    }
+    function setExpMode(m) {
+      expMode = m;
+      document.querySelectorAll('#expModes .chip').forEach(b => b.classList.toggle('active', b.dataset.m === m));
+      document.getElementById('expCustomBox').style.display = m === 'custom' ? 'flex' : 'none';
+      document.getElementById('expWeekBox').style.display = m === 'weekly' ? 'flex' : 'none';
+      document.getElementById('expMonthBox').style.display = m === 'monthly' ? 'flex' : 'none';
+      updateExpHint();
+    }
+    function getExpRange() {
+      if (expMode === 'custom') {
+        const f = document.getElementById('expFrom')?.value, t = document.getElementById('expTo')?.value;
+        if (!f && !t) return { start: null, end: null, label: 'Semua Tanggal', tag: 'ALL' };
+        const start = f ? new Date(f + 'T00:00:00') : null;
+        const end = t ? new Date(t + 'T23:59:59.999') : null;
+        const lbl = `${start ? fmtDate(start) : 'Awal'} – ${end ? fmtDate(end) : 'Akhir'}`;
+        return { start, end, label: lbl, tag: `${f || 'start'}_${t || 'end'}` };
+      }
+      if (expMode === 'weekly') {
+        const w = document.getElementById('expWeek')?.value;
+        const rg = weekRange(w);
+        if (!rg) return { start: null, end: null, label: 'Semua Tanggal', tag: 'ALL' };
+        return { start: rg.start, end: rg.end, label: `Weekly (${fmtDate(rg.start)} – ${fmtDate(rg.end)})`, tag: `Weekly_${w}` };
+      }
+      if (expMode === 'monthly') {
+        const mv = document.getElementById('expMonth')?.value;
+        const m = String(mv || '').match(/^(\d{4})-(\d{2})$/);
+        if (!m) return { start: null, end: null, label: 'Semua Tanggal', tag: 'ALL' };
+        const y = +m[1], mo = +m[2] - 1;
+        const start = new Date(y, mo, 1, 0, 0, 0, 0);
+        const end = new Date(y, mo + 1, 0, 23, 59, 59, 999);
+        return { start, end, label: `Monthly (${MONTH_NAMES_ID[mo]} ${y})`, tag: `Monthly_${mv}` };
+      }
+      return { start: null, end: null, label: 'Semua Data (sesuai filter)', tag: 'ALL' };
+    }
+    function updateExpHint() {
+      const el = document.getElementById('expHint');
+      if (!el) return;
+      const rg = getExpRange();
+      el.textContent = expMode === 'all'
+        ? 'Mengikuti seluruh data yang sedang tampil di filter dashboard.'
+        : `Periode export: ${rg.label}`;
+    }
+    function inExpRange(date, rg) {
+      if (!rg || (!rg.start && !rg.end)) return true;
+      if (!date || isNaN(date.getTime())) return false;
+      if (rg.start && date < rg.start) return false;
+      if (rg.end && date > rg.end) return false;
+      return true;
+    }
+    function getExportRows(tab) {
+      const rg = getExpRange();
+      if (tab === 'ops' || tab === 'ems' || tab === 'lob' || tab === 'pnr') {
+        const base = rg.start || rg.end
+          ? sortNewest((state[tab] || []).filter(r => rowOk(tab, getRowMeta(r), state.pages[tab], 'month') && inExpRange(getRowMeta(r).date, rg)))
+          : getFilteredData(tab);
+        return base.map(r => ({ t: tab, r, m: getRowMeta(r), part: tab === 'ops' ? partOf(r) : 0, units: tab === 'ops' ? unitsOf(r) : 0 }));
+      }
+      if (tab === 'myrapor') {
+        if (!isTrView()) return [];
+        const rec = myRec(), sel = document.getElementById('raporMonthSel'), rm = sel && sel.value ? sel.value : 'all';
+        return myEntryItems(rec).filter(x => (rg.start || rg.end) ? inExpRange(x.m.date, rg) : (rm === 'all' || x.m.month === rm));
+      }
+      const mods = ['ops', 'ems', 'lob', 'pnr'];
+      if (rg.start || rg.end) {
+        const out = [];
+        mods.forEach(t => (state[t] || []).forEach(r => {
+          const m = getRowMeta(r);
+          if ((allArea === 'all' || m.ho === allArea) && (allStore === 'all' || m.store === allStore) && inExpRange(m.date, rg)) {
+            out.push({ t, r, m, part: t === 'ops' ? partOf(r) : 0, units: t === 'ops' ? unitsOf(r) : 0 });
+          }
+        }));
+        return out;
+      }
+      return lastAllSel || [];
+    }
+
     function buildExport(tab) {
       const secs = [];
+      const rg = getExpRange(), hasRange = !!(rg.start || rg.end);
       if (tab === 'myrapor') { // hanya data milik Store Trainer yang sedang login
         if (!isTrView()) return [];
-        const rec = myRec(), sel = document.getElementById('raporMonthSel'), rm = sel && sel.value ? sel.value : 'all', st = trStats(rec, rm), per = rm === 'all' ? T('Semua Bulan') : rm;
+        const rec = myRec(), sel = document.getElementById('raporMonthSel'), rm = sel && sel.value ? sel.value : 'all', st = trStats(rec, rm), per = hasRange ? rg.label : (rm === 'all' ? T('Semua Bulan') : rm);
         const prof = Array.from(document.querySelectorAll('#raporBody .prof-grid > .cap')).map(c => [T(plain(c.querySelector('.l').textContent)), plain(c.querySelector('.v').textContent)]);
         secs.push({ title: `${T('Rapor pribadi')} · ${rec.nama} · ${per}`, heads: [T('Field'), T('Isi')], rows: prof });
         const ri = rankInfo(rec, rm);
@@ -2798,23 +2947,44 @@
         if (rec.role === 'spv') secs.push({ title: `${T('Tim Store Trainer')} · ${shortStore(rec.store)}`, heads: [T('Store Trainer'), 'PNR Delivered (jam)', T('Target'), T('Achievement'), 'Planning (jam)'], rows: teamData(rec, rm).map(x => [x.name, String(x.dvH), x.target ? String(r1(x.target)) : '-', x.pct === null ? '-' : Math.round(x.pct) + '%', String(x.plH)]) });
         secs.push({ title: `${T('Pencapaian Aktivitas')} · ${per}`, heads: [T('Modul'), T('Target'), T('Actual'), T('Achievement'), 'Unit'], rows: ['ops', 'ems', 'lob', 'pnr'].map(m => [TR_LBL[m], st[m].target ? String(r1(st[m].target)) : '-', String(r1(st[m].actual)), st[m].pct === null ? '-' : Math.round(st[m].pct) + '%', st[m].unit]) });
         const months = monthList().slice().reverse().map(x => x[0]);
-        if (months.length) secs.push({ title: T('Monthly Performance'), heads: [T('Bulan'), 'OPS Actual', 'OPS Target', 'OPS %', 'EMS Actual', 'EMS Target', 'EMS %', 'PNR Actual', 'PNR Target', 'PNR %'],
+        if (months.length && !hasRange) secs.push({ title: T('Monthly Performance'), heads: [T('Bulan'), 'OPS Actual', 'OPS Target', 'OPS %', 'EMS Actual', 'EMS Target', 'EMS %', 'PNR Actual', 'PNR Target', 'PNR %'],
           rows: months.map(l => { const x = trStats(rec, l), c = m => [String(r1(x[m].actual)), x[m].target ? String(r1(x[m].target)) : '-', x[m].pct === null ? '-' : Math.round(x[m].pct) + '%']; return [trText(l), ...c('ops'), ...c('ems'), ...c('pnr')]; }) });
-        const items = myEntryItems(rec).filter(x => rm === 'all' || x.m.month === rm);
+        const items = getExportRows(tab);
         secs.push({ title: `${T('Entry')} · ${per}`, heads: ENT_HEADS.map(h => T(h)), rows: items.map(x => entryCols(x).map(plain)) });
         return secs.filter(x => x.heads.length);
       }
       if (tab === 'ops' || tab === 'ems' || tab === 'lob' || tab === 'pnr') {
-        const th = document.getElementById(`${tab}Thead`);
-        secs.push(domSection(th && th.closest('table'), tab === 'lob' ? 'Data Detail LOB per Store' : `Komparasi Target vs Aktual ${tab.toUpperCase()}`));
-        secs.push({ title: `Data Entry ${tab.toUpperCase()}`, ...detailPlain(tab, getFilteredData(tab)) });
+        const rows = getExportRows(tab).map(x => x.r);
+        if (!hasRange) {
+          const th = document.getElementById(`${tab}Thead`);
+          secs.push(domSection(th && th.closest('table'), tab === 'lob' ? 'Data Detail LOB per Store' : `Komparasi Target vs Aktual ${tab.toUpperCase()}`));
+        } else {
+          const by = new Map();
+          rows.forEach(r => { const m = getRowMeta(r), k = m.store || '(Tanpa Store)'; by.set(k, (by.get(k) || 0) + 1); });
+          secs.push({
+            title: `Ringkasan per Store ${tab.toUpperCase()} · ${rg.label}`,
+            heads: ['Store', 'Total Entry'],
+            rows: Array.from(by.entries()).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, String(v)])
+          });
+        }
+        secs.push({ title: `Data Entry ${tab.toUpperCase()} (${rg.label})`, ...detailPlain(tab, rows) });
       } else {
-        document.querySelectorAll('#panel-all .table-container table').forEach(t => {
-          const c = t.closest('.panel-card');
-          secs.push(domSection(t, (c && c.dataset && c.dataset.title) || 'Tabel'));
-        });
-        const m = mixedDetail('Semua Entry', lastAllSel);
-        secs.push({ title: 'Semua Entry', heads: m.heads, rows: m.rows.map(r => r.map(plain)) });
+        const items = getExportRows('all');
+        if (!hasRange) {
+          document.querySelectorAll('#panel-all .table-container table').forEach(t => {
+            const c = t.closest('.panel-card');
+            secs.push(domSection(t, (c && c.dataset && c.dataset.title) || 'Tabel'));
+          });
+        } else {
+          const by = tally(items, x => x.m.store);
+          secs.push({
+            title: `Ringkasan per Store · ${rg.label}`,
+            heads: ['Store', 'OPS', 'EMS', 'LOB', 'PNR', 'Total'],
+            rows: Array.from(by.entries()).sort((a, b) => b[1].total - a[1].total).map(([k, e]) => [k, String(e.ops), String(e.ems), String(e.lob), String(e.pnr), String(e.total)])
+          });
+        }
+        const m = mixedDetail(`Semua Entry (${rg.label})`, items);
+        secs.push({ title: `Semua Entry (${rg.label})`, heads: m.heads, rows: m.rows.map(r => r.map(plain)) });
       }
       return secs.filter(x => x.heads.length);
     }
@@ -2828,15 +2998,28 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     }
     let exportTarget = null;
-    function openExport(t) { exportTarget = t; document.getElementById('exportOv').classList.add('open'); document.body.style.overflow = 'hidden'; }
+    function openExport(t) {
+      exportTarget = t;
+      initExpDefaults();
+      updateExpHint();
+      document.getElementById('exportOv').classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
     function closeExport() { document.getElementById('exportOv').classList.remove('open'); document.body.style.overflow = ''; }
-    function doExport(fmt) { const t = exportTarget; closeExport(); if (!t) return; if (isTrView() && t !== 'myrapor') return; if (fmt === 'pdf') exportPdf(t); else exportTab(t); }
+    function doExport(fmt) {
+      const t = exportTarget;
+      if (!t) return;
+      if (isTrView() && t !== 'myrapor') return;
+      if (fmt === 'pptx') { exportPptx(t); return; }
+      closeExport();
+      if (fmt === 'pdf') exportPdf(t); else exportTab(t);
+    }
     function exportPdf(tab) { // buka halaman cetak, pilih "Save as PDF" di dialog print
-      const secs = buildExport(tab);
+      const secs = buildExport(tab), rg = getExpRange();
       if (!secs.length) { alert(T('Belum ada data untuk diexport.')); return; }
       const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const name = tab === 'myrapor' ? `My Rapor · ${AUTH ? AUTH.name : ''}` : `Activity Performance Hub · ${tab.toUpperCase()}`;
-      const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${esc(name)}</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:9px;color:#111}h1{font-size:15px;margin:0 0 2px}h2{font-size:12px;margin:16px 0 6px}table{border-collapse:collapse;width:100%;margin-bottom:10px}th,td{border:1px solid #bbb;padding:3px 5px;text-align:left;vertical-align:top}th{background:#0a84ff;color:#fff}tr{page-break-inside:avoid}thead{display:table-header-group}</style></head><body><h1>${esc(name)}</h1><div>${new Date().toLocaleDateString('id-ID')}</div>${secs.map(x => `<h2>${esc(x.title)}</h2><table><thead><tr>${x.heads.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${x.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('')}</body></html>`;
+      const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${esc(name)}</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:9px;color:#111}h1{font-size:15px;margin:0 0 2px}h2{font-size:12px;margin:16px 0 6px}table{border-collapse:collapse;width:100%;margin-bottom:10px}th,td{border:1px solid #bbb;padding:3px 5px;text-align:left;vertical-align:top}th{background:#0a84ff;color:#fff}tr{page-break-inside:avoid}thead{display:table-header-group}</style></head><body><h1>${esc(name)}</h1><div>${esc(rg.label)} · ${new Date().toLocaleDateString('id-ID')}</div>${secs.map(x => `<h2>${esc(x.title)}</h2><table><thead><tr>${x.heads.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${x.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('')}</body></html>`;
       const w = window.open('', '_blank');
       if (w) { w.document.open(); w.document.write(html); w.document.close(); w.focus(); setTimeout(() => w.print(), 500); return; }
       const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
@@ -2844,9 +3027,204 @@
       setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 3000); }, 500);
     }
     function exportTab(tab) {
-      const secs = buildExport(tab);
+      const secs = buildExport(tab), rg = getExpRange();
       if (!secs.length) { alert(T('Belum ada data untuk diexport.')); return; }
-      exportXls((tab === 'myrapor' ? `My-Rapor_${String(AUTH ? AUTH.name : '').replace(/\s+/g, '-')}` : `Activity-Performance-Hub_${tab.toUpperCase()}`) + `_${new Date().toISOString().slice(0, 10)}.xls`, secs);
+      const base = tab === 'myrapor' ? `My-Rapor_${String(AUTH ? AUTH.name : '').replace(/\s+/g, '-')}` : `Activity-Performance-Hub_${tab.toUpperCase()}`;
+      exportXls(`${base}_${rg.tag}_${new Date().toISOString().slice(0, 10)}.xls`, secs);
+    }
+
+    async function exportPptx(tab) {
+      const btn = document.getElementById('btnExpPptx');
+      if (typeof PptxGenJS === 'undefined') {
+        alert('Library PptxGenJS belum termuat. Pastikan koneksi internet aktif lalu muat ulang halaman.');
+        return;
+      }
+      const items = getExportRows(tab);
+      if (!items.length) {
+        alert(T('Belum ada data untuk diexport.'));
+        return;
+      }
+      const rg = getExpRange();
+      const origLbl = btn ? btn.querySelector('.lbl').textContent : '';
+      if (btn) { btn.disabled = true; btn.querySelector('.lbl').textContent = 'Menyiapkan presentasi…'; }
+
+      try {
+        const pptx = new PptxGenJS();
+        pptx.layout = 'LAYOUT_WIDE'; // 13.33 x 7.5 inches
+        pptx.author = 'Activity Performance Hub - Digimap';
+        pptx.title = `Activity Performance Hub - ${tab.toUpperCase()}`;
+
+        const C_BG = '0F172A', C_LIGHT = 'F8FAFC', C_BLUE = '0A84FF', C_PURPLE = '5E5CE6', C_GREEN = '10B981', C_ORANGE = 'F59E0B', C_MUTED = '64748B', C_DARK = '0F172A';
+        const modTitle = tab === 'all' ? 'ALL SUMMARY (OPS · EMS · LOB · PNR)' : tab === 'myrapor' ? `MY RAPOR · ${AUTH ? AUTH.name : ''}` : `MODULE ${tab.toUpperCase()}`;
+        const dateNote = `Periode: ${rg.label}  |  Digenerate: ${new Date().toLocaleDateString('id-ID', { day:'2-digit', month:'long', year:'numeric' })}`;
+        const addFooter = (s, num) => {
+          s.addText(`Activity Performance Hub · Digimap  |  ${rg.label}`, { x: 0.5, y: 7.08, w: 10.5, h: 0.3, fontSize: 9, color: '94A3B8' });
+          s.addText(String(num), { x: 11.8, y: 7.08, w: 1.0, h: 0.3, fontSize: 9, color: '94A3B8', align: 'right' });
+        };
+
+        // Slide 1: Cover
+        let s1 = pptx.addSlide();
+        s1.background = { color: C_BG };
+        s1.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 0.35, h: 7.5, fill: { color: C_BLUE } });
+        s1.addText('DIGIMAP · ACTIVITY PERFORMANCE HUB', { x: 0.9, y: 1.8, w: 11.5, h: 0.45, fontSize: 13, bold: true, color: '38BDF8', charSpacing: 2 });
+        s1.addText(modTitle, { x: 0.9, y: 2.35, w: 11.5, h: 1.2, fontSize: 38, bold: true, color: 'FFFFFF' });
+        s1.addShape(pptx.ShapeType.rect, { x: 0.9, y: 3.7, w: 2.4, h: 0.08, fill: { color: C_PURPLE } });
+        s1.addText(dateNote, { x: 0.9, y: 4.05, w: 11.0, h: 0.45, fontSize: 14, color: 'CBD5E1' });
+        s1.addText('All right reserved ©Frans & Trainer HO Team @2026', { x: 0.9, y: 6.75, w: 10.0, h: 0.35, fontSize: 10, color: '64748B' });
+
+        // Hitung statistik utama
+        const storesSet = new Set(items.map(x => x.m.store).filter(Boolean));
+        const staffSet = new Set(items.map(x => norm(x.m.trainer)).filter(Boolean));
+        const totalOpsPart = items.filter(x => x.t === 'ops').reduce((a, x) => a + partOf(x.r), 0);
+        const totalOpsUnit = items.filter(x => x.t === 'ops').reduce((a, x) => a + unitsOf(x.r), 0);
+        const totalLobQty = items.filter(x => x.t === 'lob').reduce((a, x) => a + lobQty0(x.r), 0);
+        const pnrItems = items.filter(x => x.t === 'pnr');
+        const pnrDel = pnrItems.filter(x => x.m.status === 'Delivered');
+        const pnrHrs = r1(pnrDel.reduce((a, x) => a + (x.m.hours || 0), 0));
+
+        const kpis = [
+          { lbl: 'TOTAL ENTRY', val: fmt(items.length), col: C_BLUE },
+          { lbl: 'STORE AKTIF', val: fmt(storesSet.size), col: C_PURPLE },
+          { lbl: 'STAFF / TRAINER AKTIF', val: fmt(staffSet.size), col: C_GREEN }
+        ];
+        if (tab === 'ops' || tab === 'all' || tab === 'myrapor') kpis.push({ lbl: 'TOTAL PESERTA OPS', val: fmt(totalOpsPart), col: C_ORANGE });
+        if (tab === 'ops') kpis.push({ lbl: 'UNIT TERJUAL (OPS)', val: fmt(totalOpsUnit), col: 'EC4899' });
+        if (tab === 'lob' || tab === 'all') kpis.push({ lbl: 'TOTAL QTY LOB', val: fmt(totalLobQty), col: 'F97316' });
+        if (tab === 'pnr' || tab === 'all' || tab === 'myrapor') kpis.push({ lbl: 'HOURS DELIVERED (PNR)', val: fmt(pnrHrs), col: '06B6D4' });
+        if (kpis.length < 4) kpis.push({ lbl: 'HARI AKTIF', val: fmt(new Set(items.map(x => x.m.date ? toYmd(x.m.date) : '').filter(Boolean)).size), col: C_ORANGE });
+
+        // Slide 2: Executive KPI Summary
+        let s2 = pptx.addSlide();
+        s2.background = { color: C_LIGHT };
+        s2.addText('Ringkasan Performa (KPI)', { x: 0.6, y: 0.45, w: 10.0, h: 0.5, fontSize: 24, bold: true, color: C_DARK });
+        s2.addText(dateNote, { x: 0.6, y: 0.92, w: 11.5, h: 0.3, fontSize: 11, color: C_MUTED });
+        const colsK = Math.min(3, kpis.length), wK = 3.85, hK = 1.65, gapK = 0.28;
+        kpis.slice(0, 6).forEach((k, idx) => {
+          const r = Math.floor(idx / colsK), c = idx % colsK;
+          const x = 0.6 + c * (wK + gapK), y = 1.65 + r * (hK + 0.4);
+          s2.addShape(pptx.ShapeType.roundRect, { x, y, w: wK, h: hK, rectRadius: 0.12, fill: { color: 'FFFFFF' }, line: { color: 'E2E8F0', pt: 1 } });
+          s2.addShape(pptx.ShapeType.rect, { x, y, w: 0.12, h: hK, fill: { color: k.col } });
+          s2.addText(k.lbl, { x: x + 0.3, y: y + 0.28, w: wK - 0.45, h: 0.35, fontSize: 11, bold: true, color: C_MUTED });
+          s2.addText(k.val, { x: x + 0.3, y: y + 0.7, w: wK - 0.45, h: 0.7, fontSize: 30, bold: true, color: C_DARK });
+        });
+        addFooter(s2, 2);
+
+        // Slide 3: Grafik Tren
+        const spanDays = (rg.start && rg.end) ? Math.round((rg.end - rg.start) / 86400000) : 999;
+        const useDaily = expMode === 'weekly' || expMode === 'monthly' || (expMode === 'custom' && spanDays <= 45);
+        const trendMap = new Map();
+        items.forEach(x => {
+          if (!x.m.date && !x.m.month) return;
+          if (useDaily && x.m.date) {
+            const key = toYmd(x.m.date), lbl = `${x.m.date.getDate()}/${x.m.date.getMonth() + 1}`;
+            const cur = trendMap.get(key) || { lbl, ord: x.m.date.getTime(), val: 0 };
+            cur.val++; trendMap.set(key, cur);
+          } else if (x.m.month) {
+            const cur = trendMap.get(x.m.month) || { lbl: x.m.month, ord: x.m.monthKey || 0, val: 0 };
+            cur.val++; trendMap.set(x.m.month, cur);
+          }
+        });
+        const trendArr = Array.from(trendMap.values()).sort((a, b) => a.ord - b.ord).slice(-24);
+        let s3 = pptx.addSlide();
+        s3.background = { color: C_LIGHT };
+        s3.addText(useDaily ? 'Tren Aktivitas Harian' : 'Tren Aktivitas per Bulan', { x: 0.6, y: 0.45, w: 11, h: 0.5, fontSize: 24, bold: true, color: C_DARK });
+        s3.addText(`${trendArr.length} periode · total ${fmt(items.length)} entry`, { x: 0.6, y: 0.92, w: 11, h: 0.3, fontSize: 11, color: C_MUTED });
+        if (trendArr.length) {
+          s3.addChart(pptx.ChartType.bar, [{ name: 'Jumlah Entry', labels: trendArr.map(x => x.lbl), values: trendArr.map(x => x.val) }], {
+            x: 0.6, y: 1.45, w: 12.1, h: 5.2,
+            barDir: 'col', chartColors: [C_BLUE],
+            showValue: true, dataLabelPosition: 'outEnd',
+            valGridLine: { color: 'E2E8F0', pt: 1 }, catAxisLabelColor: C_DARK, valAxisLabelColor: C_MUTED,
+            showLegend: false
+          });
+        } else {
+          s3.addText('Tidak ada data bertanggal untuk grafik tren.', { x: 0.6, y: 3.2, w: 12, h: 0.5, fontSize: 14, color: C_MUTED, align: 'center' });
+        }
+        addFooter(s3, 3);
+
+        // Slide 4: Diagram Distribusi (Doughnut)
+        let distMap = {}, distTitle = 'Distribusi Topik / Kategori';
+        if (tab === 'all' || tab === 'myrapor') {
+          distTitle = 'Komposisi Entry per Modul';
+          items.forEach(x => { const k = x.t.toUpperCase(); distMap[k] = (distMap[k] || 0) + 1; });
+        } else if (tab === 'pnr') {
+          distTitle = 'Distribusi Status & Topik PNR';
+          items.forEach(x => { const k = x.m.status || 'Lainnya'; distMap[k] = (distMap[k] || 0) + 1; });
+        } else {
+          distTitle = tab === 'lob' ? 'Distribusi LOB Champion' : `Top Topik ${tab.toUpperCase()}`;
+          items.forEach(x => getTopics(tab, x.r, 'all').forEach(k => { distMap[k] = (distMap[k] || 0) + 1; }));
+        }
+        const distEntries = Object.entries(distMap).sort((a, b) => b[1] - a[1]).slice(0, 6);
+        let s4 = pptx.addSlide();
+        s4.background = { color: C_LIGHT };
+        s4.addText(distTitle, { x: 0.6, y: 0.45, w: 11, h: 0.5, fontSize: 24, bold: true, color: C_DARK });
+        if (distEntries.length) {
+          s4.addChart(pptx.ChartType.doughnut, [{ name: 'Jumlah', labels: distEntries.map(x => x[0]), values: distEntries.map(x => x[1]) }], {
+            x: 0.6, y: 1.4, w: 7.2, h: 5.2,
+            chartColors: [C_BLUE, C_PURPLE, 'BF5AF2', 'FF375F', C_ORANGE, C_GREEN],
+            showPercent: true, showLegend: true, legendPos: 'b', holeSize: 55
+          });
+          const dRows = [[{ text: 'Kategori', options: { bold: true, fill: { color: C_BLUE }, color: 'FFFFFF' } }, { text: 'Entry', options: { bold: true, fill: { color: C_BLUE }, color: 'FFFFFF', align: 'right' } }]];
+          distEntries.forEach(([k, v]) => dRows.push([k, { text: fmt(v), options: { align: 'right' } }]));
+          s4.addTable(dRows, { x: 8.1, y: 1.7, w: 4.6, fontSize: 11, border: { pt: 0.5, color: 'CBD5E1' }, fill: { color: 'FFFFFF' }, colW: [3.3, 1.3] });
+        }
+        addFooter(s4, 4);
+
+        // Slide 5: Top 10 Store
+        const stCnt = countBy(items, x => x.m.store).slice(0, 10);
+        let s5 = pptx.addSlide();
+        s5.background = { color: C_LIGHT };
+        s5.addText('Top 10 Store Berdasarkan Aktivitas', { x: 0.6, y: 0.45, w: 11, h: 0.5, fontSize: 24, bold: true, color: C_DARK });
+        if (stCnt.length) {
+          const rev = stCnt.slice().reverse();
+          s5.addChart(pptx.ChartType.bar, [{ name: 'Entry', labels: rev.map(x => shortStore(x[0])), values: rev.map(x => x[1]) }], {
+            x: 0.6, y: 1.4, w: 12.1, h: 5.3,
+            barDir: 'bar', chartColors: [C_PURPLE],
+            showValue: true, dataLabelPosition: 'outEnd',
+            valGridLine: { color: 'E2E8F0', pt: 1 }, catAxisLabelColor: C_DARK, valAxisLabelColor: C_MUTED,
+            showLegend: false
+          });
+        }
+        addFooter(s5, 5);
+
+        // Slide 6: Tabel Ringkasan per Store
+        const sMap = tally(items, x => x.m.store);
+        const topTable = Array.from(sMap.entries()).sort((a, b) => b[1].total - a[1].total).slice(0, 14);
+        let s6 = pptx.addSlide();
+        s6.background = { color: C_LIGHT };
+        s6.addText('Tabel Ringkasan per Store', { x: 0.6, y: 0.45, w: 11, h: 0.5, fontSize: 24, bold: true, color: C_DARK });
+        s6.addText(`Menampilkan ${topTable.length} dari ${sMap.size} store aktif · ${rg.label}`, { x: 0.6, y: 0.92, w: 11, h: 0.3, fontSize: 11, color: C_MUTED });
+        const tRows = [[
+          { text: 'Store', options: { bold: true, fill: { color: C_BLUE }, color: 'FFFFFF' } },
+          { text: 'OPS', options: { bold: true, fill: { color: C_BLUE }, color: 'FFFFFF', align: 'center' } },
+          { text: 'EMS', options: { bold: true, fill: { color: C_BLUE }, color: 'FFFFFF', align: 'center' } },
+          { text: 'LOB', options: { bold: true, fill: { color: C_BLUE }, color: 'FFFFFF', align: 'center' } },
+          { text: 'PNR', options: { bold: true, fill: { color: C_BLUE }, color: 'FFFFFF', align: 'center' } },
+          { text: 'Total', options: { bold: true, fill: { color: C_BLUE }, color: 'FFFFFF', align: 'center' } }
+        ]];
+        topTable.forEach(([k, e], idx) => {
+          const bg = idx % 2 ? 'F1F5F9' : 'FFFFFF';
+          tRows.push([
+            { text: k, options: { fill: { color: bg } } },
+            { text: fmt(e.ops), options: { align: 'center', fill: { color: bg } } },
+            { text: fmt(e.ems), options: { align: 'center', fill: { color: bg } } },
+            { text: fmt(e.lob), options: { align: 'center', fill: { color: bg } } },
+            { text: fmt(e.pnr), options: { align: 'center', fill: { color: bg } } },
+            { text: fmt(e.total), options: { bold: true, align: 'center', fill: { color: bg } } }
+          ]);
+        });
+        s6.addTable(tRows, { x: 0.6, y: 1.4, w: 12.1, fontSize: 10.5, border: { pt: 0.5, color: 'CBD5E1' }, colW: [6.1, 1.2, 1.2, 1.2, 1.2, 1.2] });
+        addFooter(s6, 6);
+
+        const base = tab === 'myrapor' ? `My-Rapor_${String(AUTH ? AUTH.name : '').replace(/\s+/g, '-')}` : `Activity-Performance-Hub_${tab.toUpperCase()}`;
+        await pptx.writeFile({ fileName: `${base}_${rg.tag}_${new Date().toISOString().slice(0, 10)}.pptx` });
+        closeExport();
+      } catch (err) {
+        console.error('Export PPTX gagal:', err);
+        alert('Gagal membuat file .pptx: ' + (err.message || err));
+      } finally {
+        if (btn) { btn.disabled = false; btn.querySelector('.lbl').textContent = origLbl || '📽️ .pptx (Presentasi + Grafik & Diagram)'; }
+      }
     }
 
     /* ---------- GitHub Action (sync-data.yml) ---------- */
