@@ -3981,13 +3981,51 @@
     }
     function normalizeLoginLogItem(l) {
       if (!l || typeof l !== 'object') return null;
+      if (Array.isArray(l)) {
+        const vals = l.map(x => String(x == null ? '' : x).trim());
+        if (!vals.some(Boolean)) return null;
+        if (/^(no|timestamp|tanggal|waktu|dt)$/i.test(vals[0]) && /^(tanggal|waktu|role|nama|name|jabatan)$/i.test(vals[1] || '')) return null;
+        const hasIdx = vals.length >= 6 && /^\d{4}-\d{2}-\d{2}T/.test(vals[0]);
+        const ts = hasIdx ? vals[0] : (vals.find(v => /^\d{4}-\d{2}-\d{2}T/.test(v)) || '');
+        const off = hasIdx ? 1 : 0;
+        const dtRaw = vals[off] || ts || '-';
+        return {
+          ts,
+          dt: dtRaw && dtRaw !== '-' ? fmtStamp(dtRaw) || dtRaw : '-',
+          role: vals[off + 1] || '-',
+          name: vals[off + 2] || '-',
+          store: vals[off + 3] || '-',
+          area: vals[off + 4] || '-'
+        };
+      }
+      const normKey = k => String(k || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const kv = new Map();
+      Object.keys(l).forEach(k => {
+        const v = l[k];
+        if (v !== undefined && v !== null && String(v).trim() !== '') kv.set(normKey(k), String(v).trim());
+      });
+      const pick = keys => {
+        for (const k of keys) {
+          const v = kv.get(k);
+          if (v !== undefined && v !== '') return v;
+        }
+        return '';
+      };
+      const ts = pick(['ts', 'timestamp', 'iso', 'createdat']);
+      const dtRaw = pick(['dt', 'tanggalwaktu', 'tanggaldanwaktu', 'waktu', 'tanggal', 'datetime', 'date', 'waktuinput', 'timestamp', 'ts']);
+      const role = pick(['role', 'jabatan', 'posisi', 'akses', 'loginas', 'tipe', 'level']);
+      const name = pick(['name', 'nama', 'user', 'username', 'staff', 'trainer', 'namalengkap', 'namastaff']);
+      const store = pick(['store', 'toko', 'cabang', 'namatoko', 'namastore', 'location', 'lokasi']);
+      const area = pick(['area', 'trainerho', 'region', 'ho', 'namaarea']);
+      if (!ts && !dtRaw && !role && !name && !store && !area) return null;
+      if (/^(no|timestamp|tanggal|waktu)$/i.test(dtRaw) && /^(role|jabatan|nama|name)$/i.test(role)) return null;
       return {
-        ts: String(l.ts || l.timestamp || ''),
-        dt: String(l.dt || l.tanggal || l.waktu || l.date || l.timestamp || l.ts || '-'),
-        role: String(l.role || l.jabatan || '-'),
-        name: String(l.name || l.nama || '-'),
-        store: String(l.store || l.toko || '-'),
-        area: String(l.area || l.trainerHO || '-')
+        ts,
+        dt: dtRaw ? (fmtStamp(dtRaw) || dtRaw) : '-',
+        role: role || '-',
+        name: name || '-',
+        store: store || '-',
+        area: area || '-'
       };
     }
     function recordLoginLog(a) {
@@ -4049,7 +4087,7 @@
         if (!res.ok) throw new Error('HTTP ' + res.status);
         setLoginLogSyncUI(75, 'Memproses data dari server… 75%');
         const json = await res.json();
-        const rawList = Array.isArray(json) ? json : (Array.isArray(json.logs) ? json.logs : (Array.isArray(json.data) ? json.data : []));
+        const rawList = Array.isArray(json) ? json : (Array.isArray(json.logs) ? json.logs : (Array.isArray(json.data) ? json.data : (Array.isArray(json.rows) ? json.rows : (Array.isArray(json.values) ? json.values : []))));
         const onlineLogs = rawList.map(normalizeLoginLogItem).filter(Boolean);
         onlineLogs.sort((a, b) => {
           const ta = Date.parse(a.ts || '') || 0;
