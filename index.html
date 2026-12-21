@@ -3969,8 +3969,26 @@
       lgEnter({ role: spv ? 'spv' : 'trainer', name: rec.nama, store: rec.store, area: lgAreaOf(rec) }, rem);
     }
     const LOGIN_LOG_KEY = 'aph_login_logs';
+    const LOGIN_LOG_API_URL = 'https://script.google.com/macros/s/AKfycbzQYkVEixko2QLZy8ry4P0Ezxrt-wQaYHWl2-FexciHMN1qaFMCQ0Skq8JdU9sLhxFUAQ/exec';
     function getLoginLogs() {
       try { const v = JSON.parse(localStorage.getItem(LOGIN_LOG_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+    }
+    function setLoginLogSyncUI(pct, text, color) {
+      const sub = document.getElementById('modalS');
+      if (!sub || !modalData || modalData.title !== 'Log Akses Masuk') return;
+      const barCol = color || 'var(--accent)';
+      sub.innerHTML = `${escapeHtml(text)}<div style="margin-top:6px;height:6px;width:100%;max-width:360px;background:var(--input-bg);border-radius:99px;overflow:hidden"><div style="height:100%;width:${Math.max(0, Math.min(100, pct))}%;background:${barCol};border-radius:99px;transition:width .3s ease"></div></div>`;
+    }
+    function normalizeLoginLogItem(l) {
+      if (!l || typeof l !== 'object') return null;
+      return {
+        ts: String(l.ts || l.timestamp || ''),
+        dt: String(l.dt || l.tanggal || l.waktu || l.date || l.timestamp || l.ts || '-'),
+        role: String(l.role || l.jabatan || '-'),
+        name: String(l.name || l.nama || '-'),
+        store: String(l.store || l.toko || '-'),
+        area: String(l.area || l.trainerHO || '-')
+      };
     }
     function recordLoginLog(a) {
       if (!a || !a.role) return;
@@ -3982,24 +4000,30 @@
           hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
         }).format(now).replace(/\./g, ':') + ' WIB';
         const roleLabel = a.role === 'ho' ? 'Trainer HO' : a.role === 'spv' ? 'Supervisor' : 'Store Trainer';
-        const logs = getLoginLogs();
-        logs.unshift({
+        const entry = {
           ts: now.toISOString(),
           dt,
           role: roleLabel,
           name: a.name || '-',
           store: a.store || '-',
           area: a.area || '-'
-        });
+        };
+        const logs = getLoginLogs();
+        logs.unshift(entry);
         if (logs.length > 500) logs.length = 500;
         localStorage.setItem(LOGIN_LOG_KEY, JSON.stringify(logs));
+        if (LOGIN_LOG_API_URL) {
+          fetch(LOGIN_LOG_API_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(Object.assign({ action: 'log' }, entry))
+          }).catch(() => {});
+        }
       } catch (e) {}
     }
-    function openLoginLog() {
-      if (!AUTH || AUTH.role !== 'ho') return;
-      closeSettings();
-      const logs = getLoginLogs();
-      const rows = logs.map((l, i) => [
+    function buildLoginLogRows(logs) {
+      return logs.map((l, i) => [
         String(i + 1),
         escapeHtml(l.dt || '-'),
         escapeHtml(l.role || '-'),
@@ -4007,12 +4031,43 @@
         escapeHtml(l.store || '-'),
         escapeHtml(l.area || '-')
       ]);
+    }
+    async function openLoginLog() {
+      if (!AUTH || AUTH.role !== 'ho') return;
+      closeSettings();
+      let localLogs = getLoginLogs();
       openModal({
         title: 'Log Akses Masuk',
-        sub: `Trainer HO POV · ${logs.length} riwayat login tercatat (urutan terbaru)`,
+        sub: `Trainer HO POV · ${localLogs.length} riwayat login lokal · menyinkronkan online…`,
         heads: ['No', 'Tanggal & Waktu', 'Role', 'Nama', 'Store', 'Area'],
-        rows
+        rows: buildLoginLogRows(localLogs)
       });
+      setLoginLogSyncUI(20, `Menyinkronkan log online… 20% (${localLogs.length} data lokal tampil)`);
+      try {
+        setLoginLogSyncUI(45, `Mengambil data terbaru dari server… 45% (${localLogs.length} data lokal tampil)`);
+        const res = await fetchT(LOGIN_LOG_API_URL + '?action=list&_=' + Date.now(), { cache: 'no-store' }, 20000);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        setLoginLogSyncUI(75, 'Memproses data dari server… 75%');
+        const json = await res.json();
+        const rawList = Array.isArray(json) ? json : (Array.isArray(json.logs) ? json.logs : (Array.isArray(json.data) ? json.data : []));
+        const onlineLogs = rawList.map(normalizeLoginLogItem).filter(Boolean);
+        onlineLogs.sort((a, b) => {
+          const ta = Date.parse(a.ts || '') || 0;
+          const tb = Date.parse(b.ts || '') || 0;
+          return tb - ta;
+        });
+        if (onlineLogs.length > 500) onlineLogs.length = 500;
+        localStorage.setItem(LOGIN_LOG_KEY, JSON.stringify(onlineLogs));
+        if (modalData && modalData.title === 'Log Akses Masuk') {
+          modalData.rows = buildLoginLogRows(onlineLogs);
+          renderModal();
+          setLoginLogSyncUI(100, `Trainer HO POV · Online sync selesai 100% · ${onlineLogs.length} riwayat login tercatat (semua device)`, '#10b981');
+        }
+      } catch (e) {
+        if (modalData && modalData.title === 'Log Akses Masuk') {
+          setLoginLogSyncUI(100, `Offline · gagal sync online (${e && e.message ? e.message : 'cek koneksi'}) · menampilkan ${localLogs.length} cache lokal`, '#f59e0b');
+        }
+      }
     }
     function lgEnter(a, rem) {
       AUTH = a;
