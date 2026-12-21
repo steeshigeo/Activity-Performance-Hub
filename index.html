@@ -528,7 +528,6 @@
     .exp-inputs label{font-size:.72rem;color:var(--text-muted);font-weight:600;display:flex;flex-direction:column;gap:4px;flex:1;min-width:125px}
     .exp-inputs input{width:100%;padding:8px 10px;border-radius:10px;border:1px solid var(--glass-border);background:var(--input-bg);color:var(--text-main);font-size:.8rem;outline:none}
     .exp-note{font-size:.72rem;color:var(--text-muted);line-height:1.35}
-    .btn-pptx{background:linear-gradient(135deg,#f97316,#ea580c)!important;color:#fff!important}
   </style>
 </head>
 <body class="locked">
@@ -654,7 +653,7 @@
   </div>
 
   <div class="modal-ov" id="tegurOv" onclick="if(event.target===this)closeTegur()"><div class="pop" style="width:min(560px,94vw);max-height:90vh"><div class="pop-h"><div class="modal-t" id="tegurTitle">Teks Teguran</div><button class="btn-theme" onclick="closeTegur()" aria-label="Tutup">✕</button></div><div class="lang-row" style="margin:0"><label for="tegurLang">🌐 Change language</label><select id="tegurLang" class="select-box" onchange="setTegurLang(this.value)"></select></div><div class="muted" style="font-size:.78rem">Teks bisa diedit sebelum disalin. Mengganti bahasa membuat ulang teks.</div><textarea id="tegurTxt" class="tegur-ta" spellcheck="false"></textarea><div class="tegur-act"><button class="btn-run tegur-copy" id="tegurCopy" onclick="copyTegur()">📋 Salin teks</button><button class="btn-run" onclick="closeTegur()">Tutup</button></div></div></div>
-  <div class="modal-ov" id="settingsOv" onclick="if(event.target===this)closeSettings()"><div class="pop"><div class="pop-h"><div class="modal-t">Pengaturan</div><button class="btn-theme" onclick="closeSettings()" aria-label="Tutup">✕</button></div><div class="muted" style="font-size:.8rem;margin-bottom:6px">Muat ulang data dashboard atau jalankan update data dari GitHub.</div><button class="btn-primary" id="manualSyncBtn"><i class="fill"></i><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg><span class="lbl">Refresh</span></button><button class="btn-run" id="ghRunBtn" onclick="runGithubAction()" title="Jalankan GitHub Action sync-data.yml"><i class="fill"></i><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><span class="lbl">Run Sync</span></button><button class="btn-run" style="background:rgba(255,69,58,.15);color:#ff453a;border:1px solid rgba(255,69,58,.35)" onclick="lgLogout()">Keluar (Logout)</button><div class="lang-row"><label for="langSel">🌐 Change language</label><select id="langSel" class="select-box" onchange="setLang(this.value)"></select></div><div class="wm">All right reserved ©Frans &amp; Trainer HO Team @2026</div></div></div>
+  <div class="modal-ov" id="settingsOv" onclick="if(event.target===this)closeSettings()"><div class="pop"><div class="pop-h"><div class="modal-t">Pengaturan</div><button class="btn-theme" onclick="closeSettings()" aria-label="Tutup">✕</button></div><div class="muted" style="font-size:.8rem;margin-bottom:6px">Muat ulang data dashboard atau jalankan update data dari GitHub.</div><button class="btn-primary" id="manualSyncBtn"><i class="fill"></i><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg><span class="lbl">Refresh</span></button><button class="btn-run" id="ghRunBtn" onclick="runGithubAction()" title="Jalankan GitHub Action sync-data.yml"><i class="fill"></i><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><span class="lbl">Run Sync</span></button><button class="btn-run ho-only" id="loginLogBtn" onclick="openLoginLog()" title="Lihat riwayat akses masuk (khusus Trainer HO)"><span class="lbl">📋 Log Akses Masuk</span></button><button class="btn-run" style="background:rgba(255,69,58,.15);color:#ff453a;border:1px solid rgba(255,69,58,.35)" onclick="lgLogout()">Keluar (Logout)</button><div class="lang-row"><label for="langSel">🌐 Change language</label><select id="langSel" class="select-box" onchange="setLang(this.value)"></select></div><div class="wm">All right reserved ©Frans &amp; Trainer HO Team @2026</div></div></div>
   <div class="modal-ov" id="modalOv" onclick="if(event.target===this)closeModal()">
     <div class="modal">
       <div class="modal-h"><div><div class="modal-t" id="modalT"></div><div class="muted" id="modalS" style="font-size:.82rem;margin-top:2px"></div></div><button class="btn-theme" onclick="closeModal()" aria-label="Tutup">✕</button></div>
@@ -692,7 +691,7 @@
       <div class="muted" style="font-size:.8rem;margin:2px 0">Pilih format file.</div>
       <button class="btn-run" onclick="doExport('xls')"><span class="lbl">📊 .xls (Excel)</span></button>
       <button class="btn-run" onclick="doExport('pdf')"><span class="lbl">📄 .pdf (cetak / simpan PDF)</span></button>
-      <button class="btn-run btn-pptx" id="btnExpPptx" onclick="doExport('pptx')"><span class="lbl">📽️ .pptx (Presentasi + Grafik &amp; Diagram)</span></button>
+      <button class="btn-run" id="btnExpPptx" onclick="doExport('pptx')"><span class="lbl">📽️ .pptx (Presentasi + Grafik &amp; Diagram)</span></button>
     </div>
   </div>
   <script>
@@ -1461,9 +1460,38 @@
       }
     }
 
+    let autoMonthApplied = { ops: false, ems: false, lob: false, pnr: false, all: false };
+    function getCurrentMonthLabel() {
+      const now = new Date();
+      return `${MONTH_NAMES_ID[now.getMonth()]} ${now.getFullYear()}`;
+    }
+    function applyAutoCurrentMonth(type) {
+      if (autoMonthApplied[type]) return;
+      const rows = state[type] || [];
+      if (!rows.length) return;
+      const curLbl = getCurrentMonthLabel();
+      const hasCur = rows.some(r => getRowMeta(r).month === curLbl);
+      if (hasCur) {
+        state.pages[type].month = curLbl;
+      }
+      autoMonthApplied[type] = true;
+    }
+
     function refreshAll() {
       LOB_POOL = null;
-      ['ops', 'ems', 'lob', 'pnr'].forEach(t => { state[t] = (state[t] || []).filter(r => !isQRow(r)); state[t].forEach(r => rowType.set(r, t)); }); // abaikan store berkode Q
+      ['ops', 'ems', 'lob', 'pnr'].forEach(t => {
+        state[t] = (state[t] || []).filter(r => !isQRow(r));
+        state[t].forEach(r => rowType.set(r, t)); // abaikan store berkode Q
+        applyAutoCurrentMonth(t);
+      });
+      if (!autoMonthApplied.all) {
+        const curLbl = getCurrentMonthLabel();
+        const hasAnyCur = ['ops', 'ems', 'lob', 'pnr'].some(t => (state[t] || []).some(r => getRowMeta(r).month === curLbl));
+        if (hasAnyCur) {
+          allMonth = curLbl;
+          autoMonthApplied.all = true;
+        }
+      }
       ['ops', 'ems', 'lob', 'pnr'].forEach(populateDropdowns);
       renderCurrentModule();
     }
@@ -3940,8 +3968,55 @@
       if (pw.replace(/\D/g, '') !== nik || !pw) return lgFail('NIK salah.');
       lgEnter({ role: spv ? 'spv' : 'trainer', name: rec.nama, store: rec.store, area: lgAreaOf(rec) }, rem);
     }
+    const LOGIN_LOG_KEY = 'aph_login_logs';
+    function getLoginLogs() {
+      try { const v = JSON.parse(localStorage.getItem(LOGIN_LOG_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+    }
+    function recordLoginLog(a) {
+      if (!a || !a.role) return;
+      try {
+        const now = new Date();
+        const dt = new Intl.DateTimeFormat('id-ID', {
+          timeZone: 'Asia/Jakarta',
+          day: '2-digit', month: '2-digit', year: 'numeric',
+          hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        }).format(now).replace(/\./g, ':') + ' WIB';
+        const roleLabel = a.role === 'ho' ? 'Trainer HO' : a.role === 'spv' ? 'Supervisor' : 'Store Trainer';
+        const logs = getLoginLogs();
+        logs.unshift({
+          ts: now.toISOString(),
+          dt,
+          role: roleLabel,
+          name: a.name || '-',
+          store: a.store || '-',
+          area: a.area || '-'
+        });
+        if (logs.length > 500) logs.length = 500;
+        localStorage.setItem(LOGIN_LOG_KEY, JSON.stringify(logs));
+      } catch (e) {}
+    }
+    function openLoginLog() {
+      if (!AUTH || AUTH.role !== 'ho') return;
+      closeSettings();
+      const logs = getLoginLogs();
+      const rows = logs.map((l, i) => [
+        String(i + 1),
+        escapeHtml(l.dt || '-'),
+        escapeHtml(l.role || '-'),
+        escapeHtml(l.name || '-'),
+        escapeHtml(l.store || '-'),
+        escapeHtml(l.area || '-')
+      ]);
+      openModal({
+        title: 'Log Akses Masuk',
+        sub: `Trainer HO POV · ${logs.length} riwayat login tercatat (urutan terbaru)`,
+        heads: ['No', 'Tanggal & Waktu', 'Role', 'Nama', 'Store', 'Area'],
+        rows
+      });
+    }
     function lgEnter(a, rem) {
       AUTH = a;
+      recordLoginLog(a);
       try { localStorage.removeItem('aph_auth'); sessionStorage.removeItem('aph_auth'); (rem ? localStorage : sessionStorage).setItem('aph_auth', JSON.stringify(a)); } catch (e) {}
       lgEl('lgPass').value = ''; lgEl('lgErr').textContent = '';
       applyAuth(true);
