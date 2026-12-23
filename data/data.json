@@ -1,6 +1,6 @@
 {
   "status": "success",
-  "last_updated": "2026-12-23T18:00:52.314Z",
+  "last_updated": "2026-12-23T22:39:08.623Z",
   "sheets": {
     "ops": [
       {
@@ -374185,6 +374185,18 @@
         "Date": "2026-12-22T17:00:00.000Z",
         "Score": 90,
         "Any Comment": "Menjelaskan salah satu fitur heartrate dengan jelas dan lancar"
+      },
+      {
+        "Timestamp": "2026-12-23T17:00:00.000Z",
+        "Store": "M121 Digimap Tunjungan Plaza 3 Surabaya",
+        "Trainer Name": "Eggy Thania Aurilia Mardianto",
+        "Participants name": "Fariskhi Putra Rabani",
+        "Participants Sales Coach": "farisdigimap@gmail.com",
+        "Topic": "Demo Apple Watch",
+        "Month": "2026-11-30T17:00:00.000Z",
+        "Date": "2026-12-22T17:00:00.000Z",
+        "Score": 80,
+        "Any Comment": "all good meski masih sedikit bingung"
       }
     ],
     "pnr": [
